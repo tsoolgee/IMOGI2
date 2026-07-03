@@ -1,13 +1,16 @@
 // ==UserScript==
-// @name          בני ברק & מתמחים - אימוג'י בהקלדה
+// @name         בני ברק & מתמחים - אימוג'י בהקלדה
 // @namespace    https://github.com/tsoolgee/IMOGI2
-// @version      0.1.1
+// @version      0.2.0
 // @description  מחליף מילים לאימוג'ים בזמן הקלדה (עם נקודתיים בתחילה) - תומך בכל סוגי תיבות הטקסט
 // @author       You
 // @match        https://bnebrak.com/*
 // @match        http://mitmachim.top/*
 // @match        https://mitmachim.top/*
+// @match        https://forum-gabai.onrender.com/*
 // @grant        none
+// @updateURL    https://raw.githubusercontent.com/tsoolgee/IMOGI2/main/script.user.js
+// @downloadURL  https://raw.githubusercontent.com/tsoolgee/IMOGI2/main/script.user.js
 // ==/UserScript==
 
 (function () {
@@ -56,8 +59,16 @@
         ['לב', '❤️'],
         ['רעיון', '💡'],
         ['אש', '🔥'],
-        ['חריף', '🌶️']
+        ['חריף', '🌶️'],
+        // ===== חדש =====
+        ['בהצלחה', '🍀'],
+        ['וואו', '😮'],
+        ['בכיתי', '😭'],
+        ['מעולה', '🔥']
     ];
+
+    // flag גלובלי שמונע ריצה כפולה כתוצאה מה-dispatchEvent המלאכותי
+    let isReplacing = false;
 
     // פונקציית עזר להחלפה בתיבות טקסט רגילות (input / textarea)
     function handleStandardInput(el, key) {
@@ -79,11 +90,13 @@
             if (charBefore !== undefined && charBefore !== ' ' && charBefore !== '\n') continue;
 
             const newVal = val.slice(0, wordStart) + to + triggerChar + val.slice(cursor);
-            el.value = newVal;
 
+            isReplacing = true;
+            el.value = newVal;
             const newCursor = wordStart + to.length + triggerChar.length;
             el.setSelectionRange(newCursor, newCursor);
             el.dispatchEvent(new Event('input', { bubbles: true }));
+            isReplacing = false;
             return;
         }
     }
@@ -115,11 +128,11 @@
             const charBefore = text[wordStart - 1];
             if (charBefore !== undefined && charBefore !== ' ' && charBefore !== '\n' && charBefore !== '\u00A0') continue;
 
-            // החלפת הטקסט בתוך ה-Node הקיים כדי לשמור על מיקום הסמן באופן טבעי
             const newVal = text.slice(0, wordStart) + to + triggerChar + text.slice(cursor);
+
+            isReplacing = true;
             textNode.nodeValue = newVal;
 
-            // עדכון מיקום הסמן של המשתמש בדיוק אחרי האימוג'י והרווח
             const newRange = document.createRange();
             const newOffset = wordStart + to.length + triggerChar.length;
             newRange.setStart(textNode, newOffset);
@@ -128,27 +141,27 @@
             selection.addRange(newRange);
 
             el.dispatchEvent(new Event('input', { bubbles: true }));
+            isReplacing = false;
             return;
         }
     }
 
-    // האזנה גלובלית לאירועי הקלדה - חוסך את הצורך בלולאות ו-MutationObserver מורכבים
+    // האזנה גלובלית לאירועי הקלדה
     let lastKey = '';
-    
+
     document.addEventListener('keydown', function (e) {
         lastKey = e.key;
     }, true);
 
     document.addEventListener('input', function (e) {
+        if (isReplacing) return; // מונע ריצה חוזרת כתוצאה מה-dispatchEvent המלאכותי
+
         const target = e.target;
         if (!target) return;
 
-        // בדיקה האם מדובר בתיבת טקסט רגילה
         if (target.tagName === 'TEXTAREA' || target.tagName === 'INPUT') {
             handleStandardInput(target, lastKey);
-        } 
-        // בדיקה האם מדובר באלמנט עריכה עשיר (contenteditable)
-        else if (target.isContentEditable || target.closest('[contenteditable="true"]')) {
+        } else if (target.isContentEditable || target.closest('[contenteditable="true"]')) {
             handleEditableInput(target, lastKey);
         }
     }, true);
